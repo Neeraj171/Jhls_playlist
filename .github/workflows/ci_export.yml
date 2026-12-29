@@ -20,17 +20,19 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Materialize tokens from secret (if provided)
+      - name: Materialize tokens bundle
         env:
           TOKENS_B64: ${{ secrets.TOKENS_B64 }}
         run: |
+          mkdir -p tokens
           if [ -n "$TOKENS_B64" ]; then
-            mkdir -p tokens
-            echo "$TOKENS_B64" | base64 -d > tokens/bundle.tar.gz
-            tar -xzf tokens/bundle.tar.gz -C tokens || true
+            echo "$TOKENS_B64" | base64 -d > /tmp/tokens.tgz
+            tar -xzf /tmp/tokens.tgz -C tokens || true
           fi
 
       - name: Run CI exporter
+        env:
+          TOKEN_TXT: ${{ secrets.TOKEN_TXT }}
         run: python scripts/ci_runner.py
 
       - name: Commit & push outputs
@@ -39,9 +41,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add output/playlist.m3u output/playlist.json
           if git diff --staged --quiet; then
-            echo "No changes to commit."
+            echo "No changes."
           else
-            git commit -m "chore: update playlist.m3u and playlist.json"
+            git commit -m "chore: auto-update playlist.m3u and playlist.json"
             git push
           fi
           
