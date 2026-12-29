@@ -1,0 +1,47 @@
+name: CI Export M3U & JSON
+
+on:
+  schedule:
+    - cron: "0 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Materialize tokens from secret (if provided)
+        env:
+          TOKENS_B64: ${{ secrets.TOKENS_B64 }}
+        run: |
+          if [ -n "$TOKENS_B64" ]; then
+            mkdir -p tokens
+            echo "$TOKENS_B64" | base64 -d > tokens/bundle.tar.gz
+            tar -xzf tokens/bundle.tar.gz -C tokens || true
+          fi
+
+      - name: Run CI exporter
+        run: python scripts/ci_runner.py
+
+      - name: Commit & push outputs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add output/playlist.m3u output/playlist.json
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "chore: update playlist.m3u and playlist.json"
+            git push
+          fi
+          
